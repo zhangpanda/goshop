@@ -5,17 +5,32 @@ import (
 	"github.com/zhangpanda/goshop/internal/model"
 )
 
-// OrderAftersaleCalculation 自动计算退款金额
+// OrderAftersaleCalculation 自动计算退款金额。
+// 口径与 AftersaleCreate 一致：按订单级优惠分摊实付，并扣除已完成售后的累计退款。
 func OrderAftersaleCalculation(orderDetailID uint, number int) int64 {
 	var item model.OrderItem
 	app.Must().DB.First(&item, orderDetailID)
 	if item.ID == 0 {
 		return 0
 	}
+	var order model.Order
+	app.Must().DB.First(&order, item.OrderID)
+	if order.ID == 0 {
+		return 0
+	}
+	unitMax := itemPaidMax(&order, &item)
 	if number <= 0 {
 		number = item.Quantity
 	}
-	return item.Price * int64(number)
+	price := unitMax
+	if item.Quantity > 0 && number < item.Quantity {
+		price = unitMax * int64(number) / int64(item.Quantity)
+	}
+	donePrice, _ := aftersaleDoneTotals(orderDetailID)
+	if remain := price - donePrice; remain > 0 {
+		return remain
+	}
+	return 0
 }
 
 // OrderAftersaleChoiceTypeList 可选售后类型

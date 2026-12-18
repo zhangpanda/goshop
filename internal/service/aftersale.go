@@ -19,6 +19,31 @@ type AftersaleCreateReq struct {
 	Images        string `json:"images"`
 }
 
+// aftersaleDoneTotals 汇总某订单明细已完成（status=Done）售后累计的退款金额与退货数量。
+// 进行中的售后由创建时的唯一性检查拦截，不计入这里。
+func aftersaleDoneTotals(orderDetailID uint) (price int64, number int) {
+	var row struct {
+		Price  int64
+		Number int
+	}
+	app.Must().DB.Model(&model.OrderAftersale{}).
+		Select("COALESCE(SUM(price),0) AS price, COALESCE(SUM(number),0) AS number").
+		Where("order_detail_id = ? AND status = ?", orderDetailID, model.AftersaleStatusDone).
+		Scan(&row)
+	return row.Price, row.Number
+}
+
+// itemPaidMax 计算单条明细的可退金额上限：下单金额按订单级优惠（券/满减）比例分摊，
+// 即 item.Price×Quantity × order.PayAmount/order.TotalAmount（整钱整除向下取整）。
+// 无订单级优惠时等于 item.Price×Quantity。
+func itemPaidMax(order *model.Order, item *model.OrderItem) int64 {
+	gross := item.Price * int64(item.Quantity)
+	if order.TotalAmount > 0 && order.PayAmount < order.TotalAmount {
+		return gross * order.PayAmount / order.TotalAmount
+	}
+	return gross
+}
+
 func AftersaleCreate(userID uint, req *AftersaleCreateReq) (*model.OrderAftersale, error) {
 	var item model.OrderItem
 	if err := app.Must().DB.First(&item, req.OrderDetailID).Error; err != nil {
@@ -38,16 +63,32 @@ func AftersaleCreate(userID uint, req *AftersaleCreateReq) (*model.OrderAftersal
 		return nil, errors.New("该商品已有进行中的售后")
 	}
 
+	// 扣除已完成售后的累计退款/退货数量，防止跨多笔售后累计超额
+	// （对照 ShopXO v6.9.4「售后申请金额按商品明细再次校验」）。
+	donePrice, doneNumber := aftersaleDoneTotals(req.OrderDetailID)
+	remainPrice := itemPaidMax(&order, &item) - donePrice
+	if remainPrice <= 0 {
+		return nil, errors.New("该商品已完成全部退款")
+	}
+	remainNumber := item.Quantity - doneNumber
+	if remainNumber < 0 {
+		// 历史脏数据（已完成售后的退货数量超过购买数量）时兜底为 0，
+		// 只影响退货数量上限，不影响金额退款。
+		remainNumber = 0
+	}
+
 	as := model.OrderAftersale{
 		OrderID: item.OrderID, OrderDetailID: req.OrderDetailID,
 		UserID: userID, GoodsID: item.GoodsID,
 		Type: req.Type, Reason: req.Reason, Price: req.Price,
 		Number: req.Number, Msg: req.Msg, Images: req.Images,
 	}
-	// 校验退款金额不超过明细实付
-	maxPrice := item.Price * int64(item.Quantity)
-	if as.Price > maxPrice {
-		return nil, fmt.Errorf("退款金额不能超过 %d", maxPrice)
+	if as.Price > remainPrice {
+		return nil, fmt.Errorf("退款金额不能超过 %d", remainPrice)
+	}
+	// 退货数量必须落在 [0, 剩余可退数量]，否则 doRefund 回补库存时可被虚报刷库存
+	if as.Number < 0 || as.Number > remainNumber {
+		return nil, fmt.Errorf("退货数量不能超过 %d", remainNumber)
 	}
 	if err := app.Must().DB.Create(&as).Error; err != nil {
 		return nil, err
