@@ -97,8 +97,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Clone shopxo-uniapp
-        run: git clone --depth 1 https://github.com/gongfuxiang/shopxo-uniapp.git /tmp/shopxo-uniapp
+      - name: Clone shopxo-uniapp v6.8.0（与 PHP 基线一致，避免上游新版路由打破 CI）
+        run: git clone --depth 1 --branch v6.8.0 https://github.com/gongfuxiang/shopxo-uniapp.git /tmp/shopxo-uniapp
       - name: Uni-app 静态路由 ⊆ Go routeMap
         run: python3 scripts/extract_shopxo_uniapp_routes.py /tmp/shopxo-uniapp --fail-on-missing
       - name: Clone ShopXO PHP v6.8.0（官方 app/api/controller 基线）
@@ -131,7 +131,9 @@ jobs:
         run: cd admin && npm run build
 
   admin-e2e:
-    runs-on: ubuntu-latest
+    # 钉住 24.04：ubuntu-latest 进入 26.04 后，admin/package.json 锁定的
+    # Playwright 版本尚无对应 chromium 构建，install 直接失败。
+    runs-on: ubuntu-24.04
     services:
       mysql:
         image: mysql:8.0
