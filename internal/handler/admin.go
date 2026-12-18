@@ -10,6 +10,7 @@ import (
 	"github.com/zhangpanda/goshop/internal/app"
 	"github.com/zhangpanda/goshop/internal/model"
 	"github.com/zhangpanda/goshop/internal/service"
+	"github.com/zhangpanda/goshop/pkg/mask"
 	"github.com/zhangpanda/goshop/pkg/response"
 	"gorm.io/gorm"
 )
@@ -154,6 +155,10 @@ func AdminGetUsers(c *gin.Context) {
 	db.Count(&total)
 	var list []model.User
 	db.Order("id DESC").Offset((page - 1) * pageSize).Limit(pageSize).Find(&list)
+	// 列表输出手机号默认脱敏（对照 ShopXO v6.9.0「敏感数据脱敏」）；按 keyword 搜索不受影响（在 DB 层完成）。
+	for i := range list {
+		list[i].Phone = mask.Phone(list[i].Phone)
+	}
 	response.OK(c, gin.H{"total": total, "list": list})
 }
 

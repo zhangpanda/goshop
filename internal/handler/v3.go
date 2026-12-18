@@ -6,6 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/zhangpanda/goshop/internal/service"
+	"github.com/zhangpanda/goshop/pkg/mask"
 	"github.com/zhangpanda/goshop/pkg/response"
 )
 
@@ -107,6 +108,10 @@ func AdminOrderPayUnderLineHandler(c *gin.Context) {
 func SmsLogListHandler(c *gin.Context) {
 	page, pageSize := QueryPage(c)
 	list, total, _ := service.SmsLogList(page, pageSize)
+	// 日志列表手机号默认脱敏，仍可按前3后4位人工核对（对照 ShopXO v6.9.0「敏感数据脱敏」）。
+	for i := range list {
+		list[i].Phone = mask.Phone(list[i].Phone)
+	}
 	response.OK(c, gin.H{"total": total, "list": list})
 }
 
@@ -128,6 +133,9 @@ func SmsLogDeleteHandler(c *gin.Context) {
 func EmailLogListHandler(c *gin.Context) {
 	page, pageSize := QueryPage(c)
 	list, total, _ := service.EmailLogList(page, pageSize)
+	for i := range list {
+		list[i].Email = mask.Email(list[i].Email)
+	}
 	response.OK(c, gin.H{"total": total, "list": list})
 }
 

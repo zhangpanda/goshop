@@ -10,6 +10,7 @@ import (
 	"github.com/zhangpanda/goshop/internal/app"
 	"github.com/zhangpanda/goshop/internal/model"
 	"github.com/zhangpanda/goshop/internal/service"
+	"github.com/zhangpanda/goshop/pkg/mask"
 	"github.com/zhangpanda/goshop/pkg/response"
 )
 
@@ -250,9 +251,33 @@ func UserAddressListHandler(c *gin.Context) {
 	db.Count(&total)
 	var list []model.Address
 	db.Order("id DESC").Offset((page - 1) * pageSize).Limit(pageSize).Find(&list)
+	// 收货人姓名/手机号/身份证号默认脱敏（对照 ShopXO v6.9.0「敏感数据脱敏」）。
+	for i := range list {
+		maskAddress(&list[i])
+	}
 	response.OK(c, gin.H{"total": total, "list": list})
 }
-func UserAddressDetailHandler(c *gin.Context) { var m model.Address; genericDetail(c, &m) }
+func UserAddressDetailHandler(c *gin.Context) {
+	var m model.Address
+	id, ok := ParamID(c, "id")
+	if !ok {
+		return
+	}
+	if err := app.Must().DB.First(&m, id).Error; err != nil {
+		response.Fail(c, http.StatusNotFound, "不存在")
+		return
+	}
+	maskAddress(&m)
+	response.OK(c, m)
+}
+
+// maskAddress 管理端输出收货地址时脱敏：姓名留首字、手机号留前3后4、身份证留前3后2。
+// 详细地址与证件照路径保留（商家发货/核验需要）。
+func maskAddress(a *model.Address) {
+	a.Name = mask.Name(a.Name)
+	a.Phone = mask.Phone(a.Phone)
+	a.IDCard = mask.IDCard(a.IDCard)
+}
 func UserAddressSaveHandler(c *gin.Context)   { genericUpdate(c, &model.Address{}) }
 func UserAddressDeleteHandler(c *gin.Context) { genericDelete(c, &model.Address{}) }
 
