@@ -206,6 +206,7 @@ func InitDefaultPowers() {
 		{ID: 204, ParentID: 0, Name: "文章", Control: "Article.Index", Sort: 21, Status: 1},
 		{ID: 182, ParentID: 0, Name: "数据", Control: "Data.Index", Sort: 22, Status: 1},
 		{ID: 340, ParentID: 0, Name: "应用", Control: "Store.Index", Sort: 30, Status: 1},
+		{ID: 500, ParentID: 0, Name: "分销", Control: "Distribution.Index", Sort: 31, Status: 1},
 		{ID: 118, ParentID: 0, Name: "工具", Control: "Tool.Index", Sort: 50, Status: 1},
 		// 二级菜单（核心）
 		{ID: 22, ParentID: 1, Name: "管理员列表", Control: "Admin.Index", Sort: 1, Status: 1},

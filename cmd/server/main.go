@@ -77,6 +77,8 @@ func main() {
 
 	// 初始化默认权限节点
 	initialize.InitDefaultPowers()
+	// 老库幂等补齐新增的权限节点（InitDefaultPowers 仅在空库时写入）
+	initialize.EnsureDefaultPowers()
 
 	// 初始化默认导航菜单
 	initialize.InitDefaultNavigation()

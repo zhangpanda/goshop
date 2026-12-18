@@ -537,20 +537,26 @@ func Setup(r *gin.Engine) {
 			tool.POST("/sql-console", handler.SqlConsoleExecute)
 		}
 
-		// ========== 问答管理 ==========
-		admin.GET("/answers", handler.GetAnswerList)
-		admin.PUT("/answers/:id/reply", handler.AdminReplyAnswer)
-		admin.DELETE("/answers/:id", handler.AdminDeleteAnswer)
+		// ========== 问答管理 (Goods.Index，问答从属于商品) ==========
+		answers := admin.Group("").Use(middleware.AdminPower("Goods.Index"))
+		{
+			answers.GET("/answers", handler.GetAnswerList)
+			answers.PUT("/answers/:id/reply", handler.AdminReplyAnswer)
+			answers.DELETE("/answers/:id", handler.AdminDeleteAnswer)
+		}
 
-		// ========== 分销管理 ==========
-		admin.GET("/distributors", handler.AdminDistributorList)
-		admin.POST("/distributors", handler.AdminCreateDistributor)
-		admin.GET("/withdraws", handler.AdminWithdrawList)
-		admin.PUT("/withdraws/:id/audit", handler.AdminAuditWithdraw)
+		// ========== 分销管理 (Distribution.Index，含提现审核等资金操作) ==========
+		dist := admin.Group("").Use(middleware.AdminPower("Distribution.Index"))
+		{
+			dist.GET("/distributors", handler.AdminDistributorList)
+			dist.POST("/distributors", handler.AdminCreateDistributor)
+			dist.GET("/withdraws", handler.AdminWithdrawList)
+			dist.PUT("/withdraws/:id/audit", handler.AdminAuditWithdraw)
+		}
 
-		// ========== 数据导出 ==========
-		admin.POST("/export", handler.ExportData)
-		admin.POST("/form-table", handler.FormTableQueryHandler)
+		// ========== 数据导出 (Data.Index) / 表单查询 (WebSiteAdmin.Index) ==========
+		data.POST("/export", handler.ExportData)
+		website.POST("/form-table", handler.FormTableQueryHandler)
 
 		// 公开列表接口的admin镜像（供管理后台CrudPage下拉选择用，仅需登录）
 		admin.GET("/article-categories", handler.GetArticleCategoryList)

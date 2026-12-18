@@ -344,3 +344,22 @@ func EnsureDefaultPayments() {
 	}
 	slog.Info("seed", "action", "payments_backfill", "created", len(toCreate), "total", len(have))
 }
+// EnsureDefaultPowers 补全权限节点：新库由 InitDefaultPowers 全量写入；老库（count>0 被跳过）
+// 只按 Control 插入缺失项，ID 由数据库自增（角色按 Control 字符串鉴权，ID 仅供后台分配界面引用）。
+func EnsureDefaultPowers() {
+	required := []model.Power{
+		{ParentID: 0, Name: "分销", Control: "Distribution.Index", Sort: 31, Status: 1},
+	}
+	for _, p := range required {
+		var count int64
+		app.Must().DB.Model(&model.Power{}).Where("control = ?", p.Control).Count(&count)
+		if count > 0 {
+			continue
+		}
+		if err := app.Must().DB.Create(&p).Error; err != nil {
+			slog.Error("seed", "action", "power_backfill", "control", p.Control, "error", err)
+			continue
+		}
+		slog.Info("seed", "action", "power_backfill", "control", p.Control)
+	}
+}
