@@ -3,10 +3,12 @@ package shopxo
 import (
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/zhangpanda/goshop/internal/app"
 	"github.com/zhangpanda/goshop/internal/handler"
+	"github.com/zhangpanda/goshop/internal/middleware"
 	"github.com/zhangpanda/goshop/pkg/auth"
 	"github.com/zhangpanda/goshop/pkg/response"
 )
@@ -15,7 +17,8 @@ import (
 // 请求示例: /api.php?s=controller/action&token=xxx&ajax=ajax
 // ShopXO/PHP 支付方式字段（config.payment 类名）仅在同包 payment_key.go 解析，避免污染 internal/service。
 func SetupShopXOCompat(r *gin.Engine) {
-	r.Any("/api.php", shopxoDispatch)
+	// /api.php 不在 /api 组的 apiRL 之下，需独立限流（含 ueditor 上传等写操作）。
+	r.Any("/api.php", middleware.RateLimit(120, time.Minute), shopxoDispatch)
 }
 
 func shopxoDispatch(c *gin.Context) {
@@ -77,6 +80,8 @@ var authRequiredRoutes = map[string]bool{
 	"forminputdata/save": true, "forminputdata/delete": true, "forminputdata/detail": true,
 	"paylog/index": true, "paylog/detail": true,
 	"order/commentssave": true,
+	// ueditor 富文本图片上传会写盘，必须登录（此前匿名可传，可被滥用刷存储）。
+	"ueditor/index": true,
 }
 
 func parseTokenToUserID(token string) uint {

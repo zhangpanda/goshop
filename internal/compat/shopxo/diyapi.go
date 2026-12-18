@@ -16,6 +16,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/zhangpanda/goshop/internal/app"
 	"github.com/zhangpanda/goshop/internal/handler"
+	"github.com/zhangpanda/goshop/internal/middleware"
 	"github.com/zhangpanda/goshop/internal/model"
 	"github.com/zhangpanda/goshop/pkg/auth"
 	"github.com/zhangpanda/goshop/pkg/response"
@@ -49,7 +50,8 @@ func diyApiAuth() gin.HandlerFunc {
 
 // SetupDiyApiCompat 注册 diyapi / attachmentapi 等路由（供 MIT 的 shopxo-diy、shopxo-form 构建产物对接）
 func SetupDiyApiCompat(r *gin.Engine) {
-	g := r.Group("/api").Use(diyApiAuth())
+	// 独立限流：该组在 /api 前缀下但并非经由 router 的 apiRL 注册。
+	g := r.Group("/api").Use(middleware.RateLimit(120, time.Minute), diyApiAuth())
 	{
 		// diyapi
 		g.POST("/diyapi/init", diyApiInit)
